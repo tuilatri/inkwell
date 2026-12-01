@@ -47,6 +47,16 @@ Double-click **`start.bat`** in this folder (Windows Explorer) — it always exe
 
 You can still run the two commands manually (below) — the launcher is only a convenience wrapper.
 
+## Ports (several projects side by side)
+
+Each checkout picks its own pair so nothing fights over `8000`/`5173`:
+
+- `BACKEND_PORT` / `FRONTEND_PORT` in `novel_reader/.env` (defaults `8000`/`5173`, see `.env.example`). `CORS_ORIGINS` must match `FRONTEND_PORT`.
+- The launcher passes the chosen ports to uvicorn, Vite (proxy target + `server.port`, `strictPort`) and the backend CORS setting, so the whole stack agrees.
+- `start.bat --auto-ports` (or `python start.py --auto-ports`): keep the configured pair when free, otherwise take the next free pair and print the final URLs. Without the flag a busy port is a hard error with a hint.
+- The ports actually used are written to `drafts/runtime-ports.json` (gitignored). Playwright reads it, so E2E never tests another project's server.
+- Manual runs: `uvicorn app.main:app --port $BACKEND_PORT` and `npm run dev -- --port $FRONTEND_PORT` (or just set the env vars).
+
 ## First login
 
 On startup, if `admin_users` is empty, `ADMIN_USERNAME`/`ADMIN_PASSWORD` from `.env` are seeded (hashed with argon2id). After changing the password through the web UI, the seed never runs again — env credentials are void.
