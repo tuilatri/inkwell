@@ -4,9 +4,9 @@
 
 ## 1. Stack & Apps
 - `comix_downloader/` — Python scraper (CLI + GUI) for Comix.to; source imported from `D:\bato-downloader\src\comix_downloader`. Downloads chapter images/text to disk; uses real Chrome via undetected-chromedriver. Runtime data `.chrome_profile/` is gitignored.
-- `novel_reader/backend/` — Python 3.13 + FastAPI + SQLAlchemy async + Alembic + asyncpg; serves the reader API on :8000 from a project-local `.venv`.
-- `novel_reader/frontend/` — React 18 + Vite 6 + TypeScript + Tailwind v4 + shadcn/ui (Radix); SPA on :5173, `/api` proxied to backend.
-- Docker (optional): `novel_reader/docker-compose.yml` runs `backend` (uvicorn :8000) + `frontend` (nginx :80, SPA + `/api` proxy) published on **:8080**; `.env` + gitignored `.env.docker` supply DB URLs at runtime, `drafts/Novel/` is bind-mounted `:ro`, no Postgres container by default.
+- `novel_reader/backend/` — Python 3.13 + FastAPI + SQLAlchemy async + Alembic + asyncpg; serves the reader API from a project-local `.venv` on the port set by `BACKEND_PORT` in `novel_reader/.env` (default 8000).
+- `novel_reader/frontend/` — React 18 + Vite 6 + TypeScript + Tailwind v4 + shadcn/ui (Radix); SPA on `FRONTEND_PORT` (default 5173, `strictPort`), `/api` proxied to `BACKEND_PORT`. `start.py --auto-ports` picks the next free pair instead of failing and records it in `drafts/runtime-ports.json`.
+- Docker (optional): `novel_reader/docker-compose.yml` runs `backend` (uvicorn :8000 inside the container) + `frontend` (nginx :80, SPA + `/api` proxy). Host ports reuse the same `.env` keys — `${BACKEND_PORT}:8000` and `${FRONTEND_PORT}:80` — so Docker and the dev launcher share one URL; `CORS_ORIGINS` is derived from `FRONTEND_PORT`. `.env` + gitignored `.env.docker` supply DB URLs at runtime, `drafts/Novel/` is bind-mounted `:ro`, no Postgres container by default.
 - Two content roots: `NOVEL_ROOT` (`drafts/Novel/`, `.txt`) and `MANHWA_ROOT` (`drafts/Manhwa/`, image chapters). `scan_all()` runs both with independent fingerprints; manga chapters are folders of `page_*.{jpg,png,webp}`, `kind='images'`, `page_count` recorded. Manga titles get a ` (manga)` display suffix; `source_dir` is `manhwa:<title>` to avoid collisions.
 
 ## 2. Services & Modules

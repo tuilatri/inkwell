@@ -85,11 +85,15 @@ Postgres-specific tests require `DATABASE_URL_TEST` to be set to a real, empty P
 cd novel_reader
 # one-time: let the backend container reach Postgres on the host
 copy .env .env.docker    # then replace localhost -> host.docker.internal in the two DB URLs
-docker compose up -d --build    # SPA on http://localhost:8080
+docker compose up -d --build    # SPA on http://localhost:$FRONTEND_PORT
 ```
 
 `docker-compose.yml` loads `.env` then `.env.docker` (gitignored overrides — see
 `.env.docker.example`), mounts `drafts/Novel/` **read-only**, and forces
-`ENVIRONMENT=local` (TEST DB) inside the container. On Windows/Docker Desktop the
-bind-mounted first scan can take ~90 s; later starts use the mtime fingerprint.
+`ENVIRONMENT=local` (TEST DB) inside the container. Host ports reuse the same
+`.env` keys as the dev launcher — `BACKEND_PORT` → container 8000,
+`FRONTEND_PORT` → container nginx 80 — so Docker and `start.bat` serve the **same
+URLs** (default `:8000`/`:5173`); `CORS_ORIGINS` is derived from `FRONTEND_PORT`
+inside compose. On Windows/Docker Desktop the bind-mounted first scan can take
+~90 s; later starts use the mtime fingerprint.
 Gates are cross-platform via root `package.json` scripts + `scripts/gate.mjs`.
