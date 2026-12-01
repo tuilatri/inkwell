@@ -53,3 +53,6 @@ Adding `aria-label="Hiện mật khẩu"` made `getByLabel('Mật khẩu')` matc
 
 ## 17. Virtualenv stub owns the Windows Terminal tab
 `backend/.venv/Scripts/python.exe` is a virtualenv **stub** that re-execs the real interpreter as a child (two python.exe processes with the same command line — not a double launch). When the launcher spawns it with `CREATE_NEW_CONSOLE`, the stub is the root of that Windows Terminal tab: if its uvicorn child exits, the stub exits and the **whole tab disappears**, even though the launcher is still alive. Never infer "the user closed the terminal" from a vanished child tab; supervise/restart the child instead. Ctrl events from uvicorn's Windows `--reload` (`os.kill(pid, CTRL_C_EVENT)`) make this worse — the launcher starts uvicorn without `--reload`.
+
+## 18. Port checks must cover ::1, and launcher output must be ASCII
+Two traps from making ports configurable: (a) `socket.connect_ex(("127.0.0.1", port))` reports **free** for a Vite socket bound to `[::1]:5173` — always probe both `AF_INET` and `AF_INET6`, and set Vite `strictPort: true` so it fails loudly instead of silently shifting; (b) a `print()` containing `·`/em-dash crashed the launcher with `UnicodeEncodeError: 'cp932'` on a Japanese-locale console, after the children were already spawned. Keep launcher/batch output pure ASCII — check with a non-ASCII scan before shipping.

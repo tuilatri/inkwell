@@ -11,8 +11,12 @@ export default defineConfig({
     },
   },
   server: {
+    // Ports are per-checkout config (.env BACKEND_PORT/FRONTEND_PORT). The launcher
+    // and Playwright pass these env vars so several projects can run side by side.
+    port: Number(process.env.FRONTEND_PORT ?? 5173),
+    strictPort: true, // fail loudly instead of silently shifting to another port
     proxy: {
-      '/api': 'http://localhost:8000',
+      '/api': `http://localhost:${process.env.BACKEND_PORT ?? 8000}`,
     },
   },
   test: {

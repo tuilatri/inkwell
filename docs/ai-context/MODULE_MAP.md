@@ -12,11 +12,11 @@
 
 ## novel_reader — FastAPI + React/Vite · 3.803 lines · 97 files
 
-### `novel_reader/backend/` — 1.953 lines
+### `novel_reader/backend/` — 1.956 lines
 
 | File | Lines | Role |
 |---|---:|---|
-| `novel_reader/backend/` | 1.953 | Auth (JWT cookies + argon2), dual-root fingerprint scanner (text + manga), pages/media APIs, `/health` liveness probe, Postgres FTS, Alembic migrations (0001–0006), pytest suite. |
+| `novel_reader/backend/` | 1.956 | Auth (JWT cookies + argon2), dual-root fingerprint scanner (text + manga), pages/media APIs, `/health` liveness probe, port-derived CORS default, Postgres FTS, Alembic migrations (0001–0006), pytest suite. |
 
 ### `novel_reader/frontend/src/` — 1.964 lines
 

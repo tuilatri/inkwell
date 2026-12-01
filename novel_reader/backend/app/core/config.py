@@ -1,5 +1,6 @@
 from __future__ import annotations
 
+import os
 from functools import lru_cache
 from pathlib import Path
 from typing import Literal
@@ -35,7 +36,9 @@ class Settings(BaseSettings):
 
     novel_root: Path = Path("../drafts/Novel")
     manhwa_root: Path = Path("../drafts/Manhwa")
-    cors_origins: str = "http://localhost:5173"
+    # Follows FRONTEND_PORT so a checkout on a custom pair needs no manual CORS fix;
+    # the launcher always sets CORS_ORIGINS for the backend child anyway.
+    cors_origins: str = Field(default_factory=lambda: f"http://localhost:{os.getenv('FRONTEND_PORT', '5173')}")
 
     @field_validator("database_url_test", "database_url_production", mode="before")
     @classmethod
