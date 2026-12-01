@@ -8,17 +8,19 @@ services:
       # Containers always use the TEST database unless the owner changes this.
       ENVIRONMENT: local
       NOVEL_ROOT: /content/Novel
-      CORS_ORIGINS: http://localhost:8080
+      # Host ports come from novel_reader/.env, so Docker and dev share one URL.
+      CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
     volumes:
       - ../drafts/Novel:/content/Novel:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
-    expose:
-      - "8000"
+    ports:
+      # host:container — the container itself always listens on 8000.
+      - "${BACKEND_PORT:-8000}:8000"
 
   frontend:
     build: ./frontend
     depends_on:
       - backend
     ports:
-      - "8080:80"
+      - "${FRONTEND_PORT:-5173}:80"
