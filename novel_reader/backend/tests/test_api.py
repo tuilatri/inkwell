@@ -18,6 +18,15 @@ async def test_health_is_unauthenticated(client):
     assert response.json() == {"status": "ok"}
 
 
+def test_skip_startup_scan_defaults_to_false(monkeypatch):
+    """Docker sets it true; local dev and tests must scan by default."""
+    from app.core.config import Settings
+
+    assert Settings().skip_startup_scan is False
+    monkeypatch.setenv("SKIP_STARTUP_SCAN", "true")
+    assert Settings().skip_startup_scan is True
+
+
 async def test_security_headers(client):
     response = await client.get("/api/novels")
     assert response.status_code == 401

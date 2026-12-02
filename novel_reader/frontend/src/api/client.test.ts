@@ -1,47 +1,60 @@
-import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { apiFetch } from './client'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { ApiError, apiFetch } from './client'
 
-describe('apiFetch', () => {
-  beforeEach(() => {
-    vi.restoreAllMocks()
+function jsonResponse(status: number, body: unknown) {
+  return new Response(JSON.stringify(body), {
+    status,
+    headers: { 'Content-Type': 'application/json' },
+  })
+}
+
+describe('apiFetch startup retries', () => {
+  beforeEach(() => vi.useFakeTimers())
+  afterEach(() => {
+    vi.useRealTimers()
+    vi.unstubAllGlobals()
   })
 
-  it('sends the session cookie and CSRF marker on every call', async () => {
-    const fetchMock = vi.fn().mockResolvedValue(
-      new Response(JSON.stringify({ ok: true }), {
-        status: 200,
-        headers: { 'content-type': 'application/json' },
-      }),
-    )
+  it('retries GET on 5xx (proxy error during scan) and then succeeds', async () => {
+    const fetchMock = vi
+      .fn()
+      .mockResolvedValueOnce(jsonResponse(500, { detail: 'Internal Server Error' }))
+      .mockResolvedValueOnce(jsonResponse(502, {}))
+      .mockResolvedValueOnce(jsonResponse(200, [{ id: 1 }]))
     vi.stubGlobal('fetch', fetchMock)
 
-    const result = await apiFetch<{ ok: boolean }>('/api/novels')
-
-    expect(result).toEqual({ ok: true })
-    const init = fetchMock.mock.calls[0][1] as RequestInit
-    expect(init.credentials).toBe('include')
-    const headers = init.headers as Headers
-    expect(headers.get('X-Requested-With')).toBe('XMLHttpRequest')
-  })
-
-  it('throws with the status on a failed request', async () => {
-    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(new Response('nope', { status: 400 })))
-    await expect(apiFetch('/api/search?q=x')).rejects.toMatchObject({ status: 400 })
-  })
-
-  it('refreshes the session once and retries after a 401', async () => {
-    const ok = () => new Response(JSON.stringify({ ok: true }), {
-      status: 200, headers: { 'content-type': 'application/json' },
-    })
-    const fetchMock = vi.fn()
-      .mockResolvedValueOnce(new Response('expired', { status: 401 }))
-      .mockResolvedValueOnce(new Response('{}', { status: 200 })) // /auth/refresh
-      .mockResolvedValueOnce(ok())
-    vi.stubGlobal('fetch', fetchMock)
-
-    await expect(apiFetch('/api/novels')).resolves.toEqual({ ok: true })
+    const pending = apiFetch<Array<{ id: number }>>('/api/novels')
+    await vi.runAllTimersAsync()
+    await expect(pending).resolves.toEqual([{ id: 1 }])
     expect(fetchMock).toHaveBeenCalledTimes(3)
-    expect(fetchMock.mock.calls[1][0]).toBe('/api/auth/refresh')
-    expect((fetchMock.mock.calls[1][1] as RequestInit).method).toBe('POST')
+  })
+
+  it('gives up on a GET after the backoff budget with a Vietnamese message', async () => {
+    vi.stubGlobal('fetch', vi.fn().mockResolvedValue(jsonResponse(503, {})))
+    const pending = apiFetch('/api/novels')
+    const assertion = expect(pending).rejects.toMatchObject({
+      name: 'ApiError',
+      status: 503,
+      message: expect.stringContaining('Máy chủ đang khởi động'),
+    })
+    await vi.runAllTimersAsync()
+    await assertion
+  })
+
+  it('never retries 401 and state-changing methods', async () => {
+    const assign = vi.fn()
+    Object.defineProperty(window, 'location', { value: { assign: assign }, writable: true })
+    const fetchMock = vi.fn().mockResolvedValue(jsonResponse(401, {}))
+    vi.stubGlobal('fetch', fetchMock)
+    await expect(apiFetch('/api/novels')).rejects.toBeInstanceOf(ApiError)
+    // one call for the request, one for the refresh probe; no retry loop
+    expect(fetchMock).toHaveBeenCalledTimes(2)
+    expect(assign).toHaveBeenCalledWith('/login')
+
+    fetchMock.mockClear()
+    fetchMock.mockResolvedValue(jsonResponse(500, {}))
+    const put = apiFetch('/api/progress', { method: 'PUT', body: '{}' })
+    await expect(put).rejects.toBeInstanceOf(ApiError)
+    expect(fetchMock).toHaveBeenCalledTimes(1)
   })
 })

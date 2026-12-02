@@ -23,6 +23,8 @@ import subprocess
 import sys
 import threading
 import time
+import urllib.error
+import urllib.request
 import webbrowser
 from pathlib import Path
 
@@ -42,9 +44,52 @@ DEFAULT_BACKEND_PORT = 8000
 DEFAULT_FRONTEND_PORT = 5173
 MAX_PORT_SCAN = 200
 MAX_RESTARTS = 5
+READY_TIMEOUT = 300  # worst case: a full rescan + FTS rebuild over 25k images
 
 CLOSE_EVENT = threading.Event()
 _CONSOLE_HANDLER = None  # keep the ctypes callback alive for the process lifetime
+
+
+def http_ok(url: str, timeout: float = 2.0) -> bool:
+    try:
+        with urllib.request.urlopen(url, timeout=timeout) as response:
+            return response.status == 200
+    except (urllib.error.URLError, OSError, ValueError):
+        return False
+
+
+def tcp_open(port: int, timeout: float = 0.25) -> bool:
+    """True if something accepts on 127.0.0.1 or ::1 — Vite binds ::1 first."""
+    for family, host in ((socket.AF_INET, "127.0.0.1"), (socket.AF_INET6, "::1")):
+        with socket.socket(family, socket.SOCK_STREAM) as sock:
+            sock.settimeout(timeout)
+            try:
+                if sock.connect_ex((host, port)) == 0:
+                    return True
+            except OSError:
+                continue
+    return False
+
+
+def wait_until_ready(backend_port: int, frontend_port: int) -> int:
+    """Block until the API answers /health and the dev server accepts connections.
+
+    The first scan after a Docker run (or a fingerprint change) can take ~2
+    minutes; opening the browser before that hits Vite's proxy 500. Returns the
+    seconds waited so the launcher can report it.
+    """
+    health_url = f"http://127.0.0.1:{backend_port}/health"
+    started = time.monotonic()
+    last_report = -10
+    while time.monotonic() - started < READY_TIMEOUT:
+        elapsed = int(time.monotonic() - started)
+        if http_ok(health_url) and tcp_open(frontend_port):
+            return elapsed
+        if elapsed - last_report >= 10:
+            last_report = elapsed
+            print(f"... still starting ({elapsed}s): backend scanning / frontend booting")
+        time.sleep(0.5)
+    return int(time.monotonic() - started)
 
 
 def read_env_file(path: Path) -> dict[str, str]:
@@ -256,8 +301,17 @@ def main() -> int:
             print("Ports shifted by --auto-ports: " + ", ".join(shifts))
         print(f"Logs: {LOGS / 'backend.log'} , {LOGS / 'frontend.log'}  |  ports: {PORT_STATE}")
         print("Close this window (or press Ctrl+C) to stop both servers.")
+        if CLOSE_EVENT.is_set():
+            return 0
+
+        ready_seconds = wait_until_ready(backend_port, frontend_port)
+        if CLOSE_EVENT.is_set():
+            return 0
+        if ready_seconds >= READY_TIMEOUT:
+            print(f"[WARN] not ready after {READY_TIMEOUT}s - check {LOGS} (opening anyway)")
+        else:
+            print(f"Ready in {ready_seconds}s.")
         if not args.no_browser:
-            time.sleep(1)
             webbrowser.open(front_url)
 
         # Supervise: a crashed child is restarted; only a real close request or

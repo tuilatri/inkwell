@@ -36,6 +36,9 @@ class Settings(BaseSettings):
 
     novel_root: Path = Path("../drafts/Novel")
     manhwa_root: Path = Path("../drafts/Manhwa")
+    # Docker sets this true: bind-mount stats never match the host fingerprints,
+    # so a container scan would rewrite scan_log and force a full rescan locally.
+    skip_startup_scan: bool = False
     # Follows FRONTEND_PORT so a checkout on a custom pair needs no manual CORS fix;
     # the launcher always sets CORS_ORIGINS for the backend child anyway.
     cors_origins: str = Field(default_factory=lambda: f"http://localhost:{os.getenv('FRONTEND_PORT', '5173')}")

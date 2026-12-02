@@ -12,23 +12,23 @@
 
 ## novel_reader — FastAPI + React/Vite · 3.803 lines · 97 files
 
-### `novel_reader/backend/` — 1.956 lines
+### `novel_reader/backend/` — 1.983 lines
 
 | File | Lines | Role |
 |---|---:|---|
-| `novel_reader/backend/` | 1.956 | Auth (JWT cookies + argon2), dual-root fingerprint scanner (text + manga), pages/media APIs, `/health` liveness probe, port-derived CORS default, Postgres FTS, Alembic migrations (0001–0006), pytest suite. |
+| `novel_reader/backend/` | 1.983 | Auth (JWT cookies + argon2), dual-root fingerprint scanner (text + manga, skip-aware merge), pages/media APIs, `/health` liveness probe, port-derived CORS default, `SKIP_STARTUP_SCAN` for containers, Postgres FTS, Alembic migrations (0001–0006), pytest suite. |
 
-### `novel_reader/frontend/src/` — 1.964 lines
+### `novel_reader/frontend/src/` — 2.001 lines
 
 | File | Lines | Role |
 |---|---:|---|
-| `novel_reader/frontend/src/` | 1.964 | shadcn/ui (Radix + Tailwind v4) dark-theme SPA: login with password toggle, library cards with Novel/Manhwa badge + TOC (names only, one horizontal scroll, bookmark), text reader + continuous-scroll MangaReader with page progress, EN/VI tabs, search, Playwright E2E. |
+| `novel_reader/frontend/src/` | 2.001 | shadcn/ui (Radix + Tailwind v4) dark-theme SPA: login with password toggle, library cards with Novel/Manhwa badge + TOC (names only, one horizontal scroll, bookmark), text reader + continuous-scroll MangaReader with page progress, EN/VI tabs, search, Playwright E2E. `apiFetch` retries 5xx/proxy errors so a reload during the first scan waits instead of failing. |
 | `novel_reader/start.py` | 108 | Stdlib one-click launcher (double-click): port checks, venv uvicorn + npm dev in separate consoles, Ctrl+C / close-window stops both. |
 
 ## Pinned file sizes (doc-truth `lines:` claims — all git-listed files, non-empty lines)
 | File | Non-empty lines |
 |---|---:|
-| `novel_reader/backend/app/main.py` | 72 |
+| `novel_reader/backend/app/main.py` | 85 |
 | `novel_reader/frontend/src/pages/Reader.tsx` | 187 |
 | `.opencode/skills/novel-reader-backend-conventions/SKILL.md` | 14 |
 | `docs/ai-context/FRONTEND_MAP.md` | 32 |

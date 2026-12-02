@@ -2,7 +2,7 @@
 
 ## 1. Current test counts (doc-truth parses this table — NEVER guess)
 
-| **41** | **collected pytest items** (backend, project venv) |
+| **42** | **collected pytest items** (backend, project venv) |
 |---|---|
 | **28** | **Vitest tests** (frontend components) |
 | **2** | **Playwright E2E tests** (full browser flow) |
@@ -31,7 +31,7 @@ node scripts/doc-truth.mjs   # claims in kit.config.json alone
 `.githooks/pre-commit` runs the `--fast` guard before each commit; enable it in a
 fresh clone with `git config core.hooksPath .githooks` (already set in this clone).
 Gate commands are cross-platform via root `package.json` scripts + `scripts/gate.mjs` (Windows venv vs POSIX venv).
-Docker smoke: `cd novel_reader && docker compose up -d --build`, then `curl localhost:$FRONTEND_PORT/` → 200 SPA, `/api/novels` unauth → 401, login → library → search (ports come from `.env`, same as the dev launcher).
+Docker smoke: `cd novel_reader && docker compose up -d --build`, then `curl localhost:$FRONTEND_PORT/` → 200 SPA, `/api/novels` unauth → 401, login → library → search (ports come from `.env`, same as the dev launcher). Always pass `--build`: a stale image re-runs the old scan code and rewrites `scan_log` fingerprints. The container sets `SKIP_STARTUP_SCAN=true`, so it starts in seconds and adds **no** `scan_log` rows — if `novels` counts look doubled in a startup log, that is the old `scan_all` merge bug on skipped scans.
 Gates tagged `slow` = backend-tests, frontend-tests, frontend-build — full suite
 runs in `.github/workflows/ci.yml` on push to `main`/`feat/**` and PRs to `main`
 (windows-latest, Python 3.13 + Node 22, backend venv + `pip install -e ".[test]"`,

@@ -304,6 +304,11 @@ async def scan_all(novel_root: Path, manhwa_root: Path, session: AsyncSession, f
     """Scan both corpora; counts are additive, skip decisions independent."""
     text = await scan_novels(novel_root, session, force=force)
     manga = await scan_manhwa(manhwa_root, session, force=force)
+    # A skipped sub-scan already reports the whole-library totals, so when both
+    # skip the merge must not add them together (that doubled every count).
+    if text.skipped and manga.skipped:
+        text.warnings.extend(manga.warnings)
+        return text
     text.novels += manga.novels
     text.variants += manga.variants
     text.chapters += manga.chapters

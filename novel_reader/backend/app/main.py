@@ -19,6 +19,13 @@ from app.services.scanner import scan_all
 from app.services.search_index import rebuild_search_index
 
 log = logging.getLogger("novel_reader")
+# uvicorn only configures its own loggers; without a handler this logger's INFO
+# lines vanish (the "startup scan skipped" line was invisible in docker logs).
+_handler = logging.StreamHandler()
+_handler.setFormatter(logging.Formatter("%(levelname)s:%(name)s:%(message)s"))
+log.setLevel(logging.INFO)
+log.addHandler(_handler)
+log.propagate = False
 
 
 @asynccontextmanager
@@ -30,12 +37,18 @@ async def lifespan(app: FastAPI):
             await seed_admin_from_env(
                 session, settings.admin_username, settings.admin_password
             )
-            result = await scan_all(settings.novel_root, settings.manhwa_root, session)
-            indexed = await rebuild_search_index(session) if not result.skipped else 0
-            log.info(
-                "startup scan: novels=%s chapters=%s warnings=%s indexed=%s",
-                result.novels, result.chapters, len(result.warnings), indexed,
-            )
+            if settings.skip_startup_scan:
+                # Container/dev mode: the index was built elsewhere and already
+                # lives in the DB; rescanning here would only rewrite fingerprints
+                # (bind-mount stats differ) and invalidate the other environment.
+                log.info("startup scan skipped (skip_startup_scan); existing index reused")
+            else:
+                result = await scan_all(settings.novel_root, settings.manhwa_root, session)
+                indexed = await rebuild_search_index(session) if not result.skipped else 0
+                log.info(
+                    "startup scan: novels=%s chapters=%s warnings=%s indexed=%s",
+                    result.novels, result.chapters, len(result.warnings), indexed,
+                )
         except Exception:
             log.exception("startup scan failed; the app will still start")
     yield
