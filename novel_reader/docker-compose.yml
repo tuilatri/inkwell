@@ -2,8 +2,10 @@ services:
   backend:
     build: ./backend
     env_file:
-      - .env
-      - .env.docker   # gitignored: localhost -> host.docker.internal for containers
+      - path: .env
+        required: true
+      - path: .env.docker   # gitignored: localhost -> host.docker.internal for containers
+        required: false    # a fresh clone has no override file and must still start
     environment:
       # Containers always use the TEST database unless the owner changes this.
       ENVIRONMENT: local
