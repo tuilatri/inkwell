@@ -6,9 +6,12 @@ Private, single-admin reader for `.txt` novels stored in `drafts/Novel/`.
 
 ```
 novel_reader/
-├── .env.example      placeholders only — copy to .env, never commit .env
-├── backend/          FastAPI + SQLAlchemy + Alembic
-├── frontend/         React + Vite + TypeScript (single dark theme)
+├── .env.example        placeholders only — copy to .env, never commit .env
+├── start.bat/start.py  one-click launcher for the dev stack (host)
+├── docker-compose.yml  stack for an existing host database
+├── docker-compose.firstrun.yml  + docker-firstrun.bat/.sh: zero-dependency first run
+├── backend/            FastAPI + SQLAlchemy + Alembic
+├── frontend/           React + Vite + TypeScript (single dark theme)
 └── drafts is NOT here: content lives in ../drafts/Novel/
 ```
 
@@ -37,14 +40,14 @@ novel_reader/
 ## One-click start (Windows)
 
 Double-click **`start.bat`** in this folder (Windows Explorer) — it always executes via `cmd.exe`, so VS Code never opens it as a text file. `start.py` remains the logic/CLI entry (`python start.py --no-browser`). The launcher:
-- checks ports `8000`/`5173` and required files first (clear error message, no traceback);
+- checks the ports from `.env` (`BACKEND_PORT`/`FRONTEND_PORT`, on **both** IPv4 and IPv6) and required files first (clear error message, no traceback);
 - starts the backend in its own console using `backend/.venv/Scripts/python.exe -m uvicorn ...` (**no** `--reload` — on Windows its reloader sends console-wide Ctrl+C and can close the tab);
 - starts the frontend in its own console using `npm run dev`;
 - mirrors both consoles to `logs/backend.log` and `logs/frontend.log` for post-mortem;
 - **waits until both servers really answer** (backend `/health` + frontend port, on IPv4 *and* IPv6) and only then opens the browser, printing a heartbeat and `Ready in Xs` — so you never land on the page while the first scan/FTS rebuild is still running; the web app itself also retries a few times when the API is still booting;
-- opens `http://localhost:5173` in your browser (use `python start.py --no-browser` to skip);
+- opens `http://localhost:$FRONTEND_PORT` in your browser (use `python start.py --no-browser` to skip);
 - **restarts a server that dies unexpectedly** (max 5 times) instead of shutting everything down; only closing the launcher window / Ctrl+C stops both, with cleanup from the main thread (no orphans);
-- `start.bat` **always pauses** before closing so an error message is never lost. For hot reload during development, run the uvicorn command manually (below) with `--reload`.
+- `start.bat` **always pauses** before closing so an error message is never lost. For hot reload during development, run the uvicorn command from the Setup section by hand with `--reload`.
 
 You can still run the two commands manually (below) — the launcher is only a convenience wrapper.
 
@@ -64,7 +67,7 @@ On startup, if `admin_users` is empty, `ADMIN_USERNAME`/`ADMIN_PASSWORD` from `.
 
 ## Content rules
 
-- Source: `NOVEL_ROOT/<novel>/chapters_vi/` and `chapters_en/` (one novel, two language tabs; VI default). Manga lives in a **separate** `MANHWA_ROOT` (`../drafts/Manhwa`), same `chapters_vi/en/Ch<N>/page_*` shape, with a ` (manga)` display suffix; set both roots in `.env`.
+- Source: `NOVEL_ROOT/<novel>/chapters_vi/` and `chapters_en/` (one novel, two language tabs; VI default). Manga lives in a **separate** `MANHWA_ROOT` (`../drafts/Manhwa`), same `chapters_vi/en/Ch<N>/page_*` shape; library cards show a `Novel`/`Manhwa` badge (titles are never renamed); set both roots in `.env`.
 - Only `.txt` files become chapters. `_index.txt`, `*.json`, images and all other files are ignored.
 - Both layouts are supported and may be mixed: flat `Chapter_001.txt`, or `Chapter 1 - Title/text.txt`.
 - Text is streamed from disk. The DB holds metadata, a Postgres FTS index and reading state only.
@@ -80,21 +83,47 @@ node ../../scripts/verify.mjs   # 5 gates (doc-truth, skills, pytest, vitest, bu
 
 Postgres-specific tests require `DATABASE_URL_TEST` to be set to a real, empty PostgreSQL database. Without it they are skipped; SQLite-backed unit tests still run.
 
-## Docker (single command)
+## First run on a new machine (zero-dependency)
+
+Fresh clone, no `.venv`, no `node_modules`, no PostgreSQL installed — **Docker is enough**:
 
 ```bash
 cd novel_reader
-# one-time: let the backend container reach Postgres on the host
-copy .env .env.docker    # then replace localhost -> host.docker.internal in the two DB URLs
+cp .env.example .env       # fill SECRET_KEY + ADMIN_USERNAME/ADMIN_PASSWORD
+docker-firstrun.bat        # or: ./docker-firstrun.sh
+#   = docker compose -f docker-compose.yml -f docker-compose.firstrun.yml up -d --build
+```
+
+The stack spins up its **own Postgres** (`docker-compose.firstrun.yml`): the backend
+points at it, runs `alembic upgrade head` on boot, and scans the mounted content once
+(`SKIP_STARTUP_SCAN=false` in this mode). Open `http://localhost:$FRONTEND_PORT`
+(ports from your `.env`). First start takes 1–3 minutes — the scan of `drafts/Novel/`
++ `drafts/Manhwa/` plus the FTS rebuild; the page retries automatically while it runs.
+
+Things to know:
+- Postgres is published on `127.0.0.1:5433` only (never the host default 5432); credentials are `POSTGRES_*` in `.env`.
+- **The database lives in a Docker volume**: `docker compose -f docker-compose.yml -f docker-compose.firstrun.yml down -v` deletes it.
+- Put your own novels/manga into `drafts/Novel/` and `drafts/Manhwa/` — an empty library shows the "no novels yet" state until content exists.
+- Production never runs in this stack: the container DB is for local first-run/TEST only.
+
+## Docker (existing host database)
+
+```bash
+cd novel_reader
 docker compose up -d --build    # SPA on http://localhost:$FRONTEND_PORT (keep --build)
 ```
 
-`docker-compose.yml` loads `.env` then `.env.docker` (gitignored overrides — see
-`.env.docker.example`), mounts `drafts/Novel/` **read-only**, and forces
-`ENVIRONMENT=local` (TEST DB) inside the container. Host ports reuse the same
-`.env` keys as the dev launcher — `BACKEND_PORT` → container 8000,
-`FRONTEND_PORT` → container nginx 80 — so Docker and `start.bat` serve the **same
-URLs** (default `:8000`/`:5173`); `CORS_ORIGINS` is derived from `FRONTEND_PORT`
-inside compose. On Windows/Docker Desktop the bind-mounted first scan can take
-~90 s; later starts use the mtime fingerprint.
+`docker-compose.yml` mounts `drafts/Novel/` and `drafts/Manhwa/` **read-only**, forces
+`ENVIRONMENT=local` (TEST DB) inside the container, runs `alembic upgrade head` on boot,
+and sets `SKIP_STARTUP_SCAN=true` — the container reuses the index built by the host run
+instead of rewriting `scan_log` fingerprints (bind-mount stats never match, and a rewritten
+fingerprint forces a ~2-minute rescan on your next local start). Host ports reuse the same
+`.env` keys as the dev launcher — `BACKEND_PORT` → container 8000, `FRONTEND_PORT` →
+container nginx 80 — so Docker and `start.bat` serve the **same URLs**.
+
+Database URLs: `.env` is loaded, and `.env.docker` is an **optional** override for when
+Postgres runs on the Docker host machine (copy `.env.docker.example`, replace `localhost`
+with `host.docker.internal` in the two URL lines). If the containers should use their own
+database instead, use the first-run stack above.
+
 Gates are cross-platform via root `package.json` scripts + `scripts/gate.mjs`.
