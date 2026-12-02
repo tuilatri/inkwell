@@ -41,6 +41,7 @@ Double-click **`start.bat`** in this folder (Windows Explorer) — it always exe
 - starts the backend in its own console using `backend/.venv/Scripts/python.exe -m uvicorn ...` (**no** `--reload` — on Windows its reloader sends console-wide Ctrl+C and can close the tab);
 - starts the frontend in its own console using `npm run dev`;
 - mirrors both consoles to `logs/backend.log` and `logs/frontend.log` for post-mortem;
+- **waits until both servers really answer** (backend `/health` + frontend port, on IPv4 *and* IPv6) and only then opens the browser, printing a heartbeat and `Ready in Xs` — so you never land on the page while the first scan/FTS rebuild is still running; the web app itself also retries a few times when the API is still booting;
 - opens `http://localhost:5173` in your browser (use `python start.py --no-browser` to skip);
 - **restarts a server that dies unexpectedly** (max 5 times) instead of shutting everything down; only closing the launcher window / Ctrl+C stops both, with cleanup from the main thread (no orphans);
 - `start.bat` **always pauses** before closing so an error message is never lost. For hot reload during development, run the uvicorn command manually (below) with `--reload`.
@@ -85,7 +86,7 @@ Postgres-specific tests require `DATABASE_URL_TEST` to be set to a real, empty P
 cd novel_reader
 # one-time: let the backend container reach Postgres on the host
 copy .env .env.docker    # then replace localhost -> host.docker.internal in the two DB URLs
-docker compose up -d --build    # SPA on http://localhost:$FRONTEND_PORT
+docker compose up -d --build    # SPA on http://localhost:$FRONTEND_PORT (keep --build)
 ```
 
 `docker-compose.yml` loads `.env` then `.env.docker` (gitignored overrides — see

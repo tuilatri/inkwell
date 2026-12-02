@@ -88,7 +88,8 @@ test.describe('Inkwell Novel Reader flow', () => {
     expect(await page.getByRole('button', { name: 'Trang sau' }).count()).toBe(0)
     await page.screenshot({ path: 'test-results/manga-reader.png' })
 
-    await page.locator('img[data-page="2"]').scrollIntoViewIfNeeded()
+    // Center the second page so the IntersectionObserver band (-30%..-30%) sees it.
+    await page.locator('img[data-page="2"]').evaluate((el) => el.scrollIntoView({ block: 'center' }))
     await expect(counter).toHaveText(`2 / ${total}`, { timeout: 15_000 })
     await page.reload()
     await expect(page.locator('.tabular', { hasText: /^\d+ \/ \d+$/ })).toHaveText(`2 / ${total}`, { timeout: 30_000 })

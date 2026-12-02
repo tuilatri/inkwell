@@ -8,10 +8,15 @@ services:
       # Containers always use the TEST database unless the owner changes this.
       ENVIRONMENT: local
       NOVEL_ROOT: /content/Novel
+      MANHWA_ROOT: /content/Manhwa
+      # Bind-mount stats never match the host fingerprints, so a container scan
+      # would rewrite scan_log and force a full rescan next local launch.
+      SKIP_STARTUP_SCAN: "true"
       # Host ports come from novel_reader/.env, so Docker and dev share one URL.
       CORS_ORIGINS: http://localhost:${FRONTEND_PORT:-5173}
     volumes:
       - ../drafts/Novel:/content/Novel:ro
+      - ../drafts/Manhwa:/content/Manhwa:ro
     extra_hosts:
       - "host.docker.internal:host-gateway"
     ports:
